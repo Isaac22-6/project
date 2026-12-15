@@ -78,74 +78,95 @@ display_df.rename(columns={"2026-2027": "Salary", "PTS": "PPG", "birth_place": "
 display_df["Salary"] = display_df["Salary"].apply(clean_salary)
 print(display_df.head(20))
 
-st.title("Which State Produces the Best Hoopers In America?")
+state_search_tab, overview_tab = st.tabs(["State Search", "Overview"])
 
-options = display_df["State"].dropna().unique()
-options = options.tolist()
+with state_search_tab:
+    st.title("Which State Produces the Best Hoopers In America?")
 
-#Making sure users's options only include American states
-options = [item for item in options if len(item) <= 2]
-options = [item for item in options if item not in ["ON", "PQ"]]
-print(options)
+    options = display_df["State"].dropna().unique()
+    options = options.tolist()
 
-overview_df = display_df.copy()
-state_option = st.selectbox("Select a State", options)
+    #Making sure users's options only include American states
+    options = [item for item in options if len(item) <= 2]
+    options = [item for item in options if item not in ["ON", "PQ"]]
+    print(options)
 
-if state_option:
-    display_df = display_df[display_df["State"] == state_option].reset_index(drop=True)
-    pt_avg, salary_avg, nba_count, allstar_count, = st.columns(4)
-    pt_avg.metric("Average PPG", round(display_df["PPG"].mean(), 1))
-    salary_avg.metric("Average Salary", read_salary(display_df["Salary"].mean()))
-    nba_count.metric("# of NBA Players", display_df.shape[0])
-    allstar_count.metric("# of All-Stars Selections", display_df["Allstar_selections"].sum())
-    st.write(f"Players from {state_option}:")
-    st.dataframe(
-        display_df.style.format(
-            {
-                "Salary": read_salary,
-                "PPG": "{:.1f}",
-                "TRB": "{:.1f}",
-                "AST": "{:.1f}",
-                "RAPM": "{:.1f}",
-                "G": "{:.1f}"
-            }
-        )
+    overview_df = display_df.copy()
+    state_option = st.selectbox("Select a State", options)
+    sort_option = st.selectbox(
+        "Sort By",
+        ["PPG", "AST", "TRB", "Salary", "RAPM", "Allstar_selections"],
     )
 
-st.write("State Overview")
-mask = (overview_df["State"].str.len() <= 2) & (~overview_df["State"].isin(["ON", "PQ"]))
-overview_df = overview_df[mask]
-pivot_state = overview_df.pivot_table(
-    index="State",
-    values=["Allstar_selections", "Salary", "PPG"],
-    aggfunc={
-        "Allstar_selections": "count",
-        "Salary": "mean",
-        "PPG": "mean",
-    },
-).T
+    if state_option:
+        display_df = display_df[display_df["State"] == state_option].reset_index(drop=True)
+        display_df = display_df.sort_values(
+            by=sort_option,
+            ascending=False,
+        ).reset_index(drop=True)
+        pt_avg, salary_avg, nba_count, allstar_count, = st.columns(4)
+        pt_avg.metric("Average PPG", round(display_df["PPG"].mean(), 1))
+        salary_avg.metric("Average Salary", read_salary(display_df["Salary"].mean()))
+        nba_count.metric("# of NBA Players", display_df.shape[0])
+        allstar_count.metric("# of All-Stars Selections", display_df["Allstar_selections"].sum())
+        st.write(f"Players from {state_option}:")
+        st.dataframe(
+            display_df.style.format(
+                {
+                    "Salary": read_salary,
+                    "PPG": "{:.1f}",
+                    "TRB": "{:.1f}",
+                    "AST": "{:.1f}",
+                    "RAPM": "{:.1f}",
+                    "G": "{:.1f}"
+                }
+            )
+        )
 
-pivot_style = pivot_state.style.format(
-    read_salary,
-    subset=pd.IndexSlice["Salary", :],
-).format(
-    "{:.1f}",
-    subset=pd.IndexSlice["PPG", :],
-).format(
-    "{:.0f}",
-    subset=pd.IndexSlice["Allstar_selections", :],
-)
-st.dataframe(pivot_style)
+with overview_tab:
+    st.write("State Overview")
+    sort_horizontal = st.selectbox(
+        "Sort Values",
+        ["Allstar_selections", "PPG", "Salary"],
+    )
+    mask = (overview_df["State"].str.len() <= 2) & (~overview_df["State"].isin(["ON", "PQ"]))
+    overview_df = overview_df[mask]
+    pivot_state = overview_df.pivot_table(
+        index="State",
+        values=["Allstar_selections", "Salary", "PPG"],
+        aggfunc={
+            "Allstar_selections": "count",
+            "Salary": "mean",
+            "PPG": "mean",
+        },
+    ).T
+    pivot_state = pivot_state.sort_values(
+        by=sort_horizontal,
+        axis=1,
+        ascending=False,
+    )
 
-state_order = overview_df["State"].value_counts().index
-player_plot = sns.countplot(
-    data=overview_df,
-    y="State",
-    order=state_order,
-)
-player_plot.set_title("Number of NBA Players by State")
-player_plot.figure.set_size_inches(10, max(6, 0.35 * len(state_order)))
-player_plot.figure.tight_layout()
-st.pyplot(player_plot.figure)
+    pivot_style = pivot_state.style.format(
+        read_salary,
+        subset=pd.IndexSlice["Salary", :],
+    ).format(
+        "{:.1f}",
+        subset=pd.IndexSlice["PPG", :],
+    ).format(
+        "{:.0f}",
+        subset=pd.IndexSlice["Allstar_selections", :],
+    )
+    st.dataframe(pivot_style)
+
+    state_order = overview_df["State"].value_counts().index
+    player_plot = sns.countplot(
+        data=overview_df,
+        y="State",
+        order=state_order,
+    )
+    player_plot.set_title("Number of NBA Players by State")
+    player_plot.figure.set_size_inches(10, max(6, 0.35 * len(state_order)))
+    player_plot.figure.tight_layout()
+    st.pyplot(player_plot.figure)
 
 
