@@ -135,7 +135,7 @@ with overview_tab:
         index="State",
         values=["Allstar_selections", "Salary", "PPG"],
         aggfunc={
-            "Allstar_selections": "count",
+            "Allstar_selections": "sum",
             "Salary": "mean",
             "PPG": "mean",
         },
